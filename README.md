@@ -297,6 +297,23 @@ prefix itself, and `pathType: Exact` keeps `/healthz` unrouted.
 curl -X POST https://$WEBCAM_HOST/webcam/mute -H "Authorization: Bearer $USER_TOKEN"
 ```
 
+**Ingress logs.** The ingress is Traefik, installed by `microk8s enable
+ingress` (MicroK8s 1.35 and later) as the Helm release `traefik` in the
+`ingress` namespace. Out of the box it keeps no access log. To add one:
+
+```sh
+make ingress-logging   # access log on, error log at ERROR
+make ingress-logs      # recent lines from every Traefik pod
+```
+
+This upgrades the release in place at its installed chart version, keeping
+the addon's settings and adding `k8s/traefik/logging-values.yaml`. Both logs
+go to Traefik's stdout. Access lines are in the Combined Log Format (Apache
+and nginx style). Error lines carry the level `ERR`. `microk8s enable
+ingress` resets the release's values, so run `make ingress-logging` again
+after it. `make` uses `helm` if installed, else `microk8s helm3`; override
+with `HELM=...`.
+
 **Health probes.** The broker has readiness and liveness probes; the
 controller, liveness only. The streamer's `/healthz` fails whenever ffmpeg is
 down, including between restarts, so its liveness probe waits 60s, longer
