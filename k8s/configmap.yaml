@@ -50,7 +50,7 @@ data:
   # "auto": the card's only control with a capture switch. To choose one,
   # `amixer -c <card> scontrols` lists them.
   MUTE_CONTROL: "auto"
-  START_MUTED: "false"
+  START_MUTED: "true"
 
   # --- Diagnostics -------------------------------------------------------
   # ffmpeg's -loglevel. "info" logs the opened streams on each start;

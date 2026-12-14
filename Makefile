@@ -30,7 +30,7 @@ TRAEFIK_NAMESPACE ?= ingress
 TRAEFIK_CHART_REPO ?= https://traefik.github.io/charts
 
 # For k8s/render.sh.
-export WEBCAM_HOST WEBCAM_NODE_LABEL REGISTRY TAG
+export WEBCAM_HOST WEBCAM_TLS_SECRET WEBCAM_NODE_LABEL REGISTRY TAG
 
 # The default `localhost` suits local builds only, not push or deploy.
 require_registry = @if [ "$(REGISTRY)" = localhost ]; then \

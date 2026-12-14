@@ -4,3 +4,9 @@
 # Per-deployment settings (see deploy.env.example) and rendered manifests.
 deploy.env
 build/
+
+# macOS Finder metadata.
+.DS_Store
+
+# Broker access codes printed by make broker-init / broker-add-user.
+*token*.txt
