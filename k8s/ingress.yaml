@@ -4,6 +4,10 @@ kind: Ingress
 metadata:
   name: webcam-ingress
 spec:
+  tls:
+  - hosts:
+    - ${WEBCAM_HOST}
+    secretName: ${WEBCAM_TLS_SECRET}
   rules:
     - host: ${WEBCAM_HOST}
       http:

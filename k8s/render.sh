@@ -73,7 +73,7 @@ check() {
 first=1
 for file in "$@"; do
   text=$(<"$file")
-  for var in WEBCAM_HOST WEBCAM_NODE_LABEL_KEY WEBCAM_NODE_LABEL_VALUE REGISTRY TAG; do
+  for var in WEBCAM_HOST WEBCAM_TLS_SECRET WEBCAM_NODE_LABEL_KEY WEBCAM_NODE_LABEL_VALUE REGISTRY TAG; do
     placeholder="\${$var}"
     [[ $text == *"$placeholder"* ]] || continue
     value=$(value_of "$var")

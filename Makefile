@@ -17,8 +17,20 @@ KUBECTL := $(shell if command -v kubectl >/dev/null 2>&1; then echo kubectl; \
              else echo kubectl; fi)
 endif
 
+# helm if installed, else MicroK8s's.
+ifeq ($(origin HELM),undefined)
+HELM := $(shell if command -v helm >/dev/null 2>&1; then echo helm; \
+          elif command -v microk8s >/dev/null 2>&1; then echo microk8s helm3; \
+          else echo helm; fi)
+endif
+
+# The Traefik release `microk8s enable ingress` installs.
+TRAEFIK_RELEASE   ?= traefik
+TRAEFIK_NAMESPACE ?= ingress
+TRAEFIK_CHART_REPO ?= https://traefik.github.io/charts
+
 # For k8s/render.sh.
-export WEBCAM_HOST WEBCAM_NODE_LABEL REGISTRY TAG
+export WEBCAM_HOST WEBCAM_TLS_SECRET WEBCAM_NODE_LABEL REGISTRY TAG
 
 # The default `localhost` suits local builds only, not push or deploy.
 require_registry = @if [ "$(REGISTRY)" = localhost ]; then \
@@ -30,7 +42,7 @@ image       = $(REGISTRY)/fishcam-$(1):$(TAG)
 
 .DEFAULT_GOAL := help
 .PHONY: help login rootfs build push release test e2e pod-smoke clean ghcr-pull-secret \
-        secret label-node deploy deploy-check manifests status logs ingress check-images
+        secret label-node deploy deploy-check manifests status logs ingress ingress-logging ingress-logs check-images
 
 help:
 	@echo "Targets:"
@@ -55,6 +67,8 @@ help:
 	@echo "  status            deployment, pods and service"
 	@echo "  logs              recent container logs (C=streamer|controller|broker, default streamer)"
 	@echo "  ingress           publish the broker at /webcam/* (separate from deploy on purpose)"
+	@echo "  ingress-logging   turn on Traefik's access log and error log (Helm upgrade, same chart version)"
+	@echo "  ingress-logs      recent Traefik access and error log lines"
 	@echo
 	@echo "Settings (deploy.env$(if $(wildcard deploy.env),, not found: see deploy.env.example)):"
 	@echo "  WEBCAM_HOST=$(WEBCAM_HOST)"
@@ -64,6 +78,7 @@ help:
 	@echo "  PLATFORM=$(PLATFORM)"
 	@echo "  GHCR_USER=$(GHCR_USER)"
 	@echo "  KUBECTL=$(KUBECTL)"
+	@echo "  HELM=$(HELM)"
 	@echo "  images:"
 	@$(foreach c,$(COMPONENTS),echo "    $(call image,$(c))";)
 
@@ -209,5 +224,29 @@ logs:
 ingress:
 	k8s/render.sh -o build/k8s k8s/ingress.yaml
 	$(KUBECTL) apply -f build/k8s/ingress.yaml
+
+# Upgrades the addon's Traefik release in place at its installed chart
+# version, keeping its values and adding k8s/traefik/logging-values.yaml.
+# Re-run after `microk8s enable ingress`, which resets the release's values.
+ingress-logging:
+	@set -e; \
+	chart=$$($(HELM) list -n $(TRAEFIK_NAMESPACE) --filter '^$(TRAEFIK_RELEASE)$$' -o json \
+	  | python3 -c 'import json,sys; r=json.load(sys.stdin); print(r[0]["chart"] if r else "")'); \
+	case $$chart in \
+	  traefik-*) ;; \
+	  *) echo "No Traefik Helm release $(TRAEFIK_RELEASE) in namespace $(TRAEFIK_NAMESPACE)."; \
+	     echo "Is the ingress addon on? (microk8s enable ingress)"; exit 1 ;; \
+	esac; \
+	version=$${chart#traefik-}; \
+	echo "Upgrading $(TRAEFIK_NAMESPACE)/$(TRAEFIK_RELEASE) (chart $$version) with access and error logging"; \
+	$(HELM) upgrade $(TRAEFIK_RELEASE) traefik --repo $(TRAEFIK_CHART_REPO) --version "$$version" \
+	  -n $(TRAEFIK_NAMESPACE) --reuse-values -f k8s/traefik/logging-values.yaml --wait --timeout 5m; \
+	echo "Traefik args now:"; \
+	$(KUBECTL) get daemonset,deployment -n $(TRAEFIK_NAMESPACE) -l app.kubernetes.io/name=traefik \
+	  -o jsonpath='{range .items[*]}{range .spec.template.spec.containers[*].args[*]}{@}{"\n"}{end}{end}' \
+	  | grep -E '^--(accesslog|log\.)' || { echo "access/error log args not found"; exit 1; }
+
+ingress-logs:
+	$(KUBECTL) logs -n $(TRAEFIK_NAMESPACE) -l app.kubernetes.io/name=traefik --prefix --tail=200
 
 include k8s/Makefile.broker-targets.mk

@@ -1,0 +1,18 @@
+# Helm values layered onto the Traefik release that `microk8s enable ingress`
+# installs (release `traefik`, namespace `ingress`). `make ingress-logging`
+# applies them with --reuse-values, so the addon's own settings are kept.
+#
+# Kept out of k8s/*.yaml on purpose: it's chart values, not a manifest, so
+# render.sh and kubeconform must not pick it up.
+#
+# Both logs go to Traefik's stdout; read them with `make ingress-logs`.
+logs:
+  # Error log: Traefik's own log, cut down from the default INFO to errors.
+  general:
+    level: ERROR
+    noColor: true
+  # Access log: one line per request in the Combined Log Format
+  # (Apache/nginx style), which standard log tools can parse.
+  access:
+    enabled: true
+    format: genericCLF
